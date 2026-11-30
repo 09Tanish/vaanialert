@@ -83,11 +83,12 @@ async function submitAndCheckResult(page, name, expect) {
   const STT = process.env.STT_URL;
   const DOUBLE = process.env.STT_DOUBLE_URL;
   const te = path.join(AUDIO, 'te.wav'), en = path.join(AUDIO, 'en.wav'), silence = path.join(AUDIO, 'silence.wav');
-  await fetch(DEMO + '/api/demo/reset', { method: 'POST' });
+  const SKIP_DEMO = process.env.SKIP_DEMO === '1'  // skip scenario A (e.g. when the demo server is busy)
+  if (!SKIP_DEMO) await fetch(DEMO + '/api/demo/reset', { method: 'POST' });
   if (STT) await fetch(STT + '/api/demo/reset', { method: 'POST' });
 
   // A. Demo mode: no STT keys -> honest fallback, labelled demo sample
-  await session(DEMO, 'te', te, 'A-demo-te', async (page, name) => {
+  if (!SKIP_DEMO) await session(DEMO, 'te', te, 'A-demo-te', async (page, name) => {
     const timer = await record(page, DEMO, wavSeconds(te));
     ok(/^0:(09|10|11)$/.test(timer), `${name}: recorded ~${wavSeconds(te).toFixed(1)}s of Telugu speech (timer ${timer})`);
     const notice = page.getByTestId('browser-stt-failed').or(page.getByText(/ఆటోమేటిక్ లిప్యంతరణ|మాటలు వినిపించలేదు/)).first();

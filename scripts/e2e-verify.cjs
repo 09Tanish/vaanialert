@@ -127,6 +127,7 @@ async function apiReset() {
           href: e.getAttribute('href'),
           disabled: e.disabled === true,
           current: e.getAttribute('aria-current') === 'page',
+          selected: e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-checked') === 'true',
           inMap: !!e.closest('.leaflet-container'),
         }))
         total++
@@ -144,6 +145,10 @@ async function apiReset() {
           const effect = scrolled > 0 ? (top === 0 ? 'active tab: scrolled back to top' : null) : 'active tab (page not scrollable)'
           if (!effect) noop.push(`${p} › ${info.label}`)
           check('Buttons', `${p} › ${info.label}`, !!effect, effect || `scrollY ${scrolled} → ${top}`)
+          continue
+        }
+        if (info.selected) {
+          check('Buttons', `${p} › ${info.label}`, true, 'already-selected option (aria-selected/checked); re-selecting is a no-op by design')
           continue
         }
         if (info.disabled) {
