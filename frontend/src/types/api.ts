@@ -103,6 +103,7 @@ export interface Report {
   analysis_provider: string
   provenance: Provenance
   is_demo: boolean
+  is_mine: boolean
   status: string
 }
 
@@ -138,6 +139,7 @@ export interface AppConfig {
   tts_server_available: boolean
   tts_provider: 'openai' | 'espeak' | 'none'
   stt_provider: 'whisper' | 'none'
+  demo_reset_enabled: boolean
   demo_location: { lat: number; lon: number; name: string }
   languages: Lang[]
 }

@@ -106,7 +106,8 @@ def analyze(db: Session, req: AnalyzeRequest) -> Analysis:
         hlat, hlon = GAZETTEER[ext.location_key]
         basis = "landmark_in_speech"
     else:
-        hlat, hlon = ulat, ulon
+        # Device GPS is rounded to 3 decimals (~110 m) so reporters' exact positions are never stored or shown.
+        hlat, hlon = (round(ulat, 3), round(ulon, 3)) if from_device else (ulat, ulon)
         basis = "device_location" if from_device else "demo_location"
     distance = round(haversine_km(ulat, ulon, hlat, hlon), 1)
 
@@ -134,6 +135,7 @@ def analyze(db: Session, req: AnalyzeRequest) -> Analysis:
         verification_explanation=ver.explanation, risk_level=risk.level, risk_score=risk.score,
         risk_factors=[RiskFactorOut(label=f.label, points=f.points, simulated=f.simulated) for f in risk.factors],
         risk_explanation=risk.explanation, recommended_actions=[i18n.ACTIONS[k]["en"] for k in risk.action_keys],
+        action_keys=risk.action_keys,
         localized=localized, uses_simulated_data=simulated, data_notice=SIM_NOTICE if simulated else None,
         analysis_provider=ext.provider,
         provenance=Provenance(
@@ -153,7 +155,7 @@ def save_report(db: Session, req: AnalyzeRequest, a: Analysis, client_id: str | 
         confidence=a.confidence, risk_level=a.risk_level, risk_score=a.risk_score,
         risk_factors=[f.model_dump() for f in a.risk_factors], verification_status=a.verification_status,
         corroboration_count=a.corroboration_count,
-        action_keys=[k for k in ACTION_PLAYBOOK.get(a.hazard_detail, ACTION_PLAYBOOK["other"])],
+        action_keys=list(a.action_keys),
         analysis_provider=a.analysis_provider, analysis_model=a.provenance.analysis_model,
         supporting_demo_count=a.provenance.demo_reports, rainfall_simulated=a.provenance.rainfall == "simulated",
         is_demo=False,
@@ -164,7 +166,7 @@ def save_report(db: Session, req: AnalyzeRequest, a: Analysis, client_id: str | 
     return report
 
 
-def report_out(r: Report, ulat: float, ulon: float) -> ReportOut:
+def report_out(r: Report, ulat: float, ulon: float, viewer: str | None = None) -> ReportOut:
     dist = round(haversine_km(ulat, ulon, r.latitude, r.longitude), 1) if r.latitude is not None else None
     return ReportOut(
         id=r.id, created_at=_aware(r.created_at), transcript=r.transcript, language=r.language,
@@ -179,6 +181,7 @@ def report_out(r: Report, ulat: float, ulon: float) -> ReportOut:
             location_text=r.location_text, action_keys=r.action_keys, corroboration_count=r.corroboration_count,
         ),
         analysis_provider=r.analysis_provider, is_demo=r.is_demo, status=r.status,
+        is_mine=bool(viewer) and r.client_id == viewer,
         provenance=Provenance(
             transcript_source=r.transcript_source, analysis=_analysis_kind(r.analysis_provider),
             analysis_model=r.analysis_model, live_reports=max(0, r.corroboration_count - (r.supporting_demo_count or 0)),

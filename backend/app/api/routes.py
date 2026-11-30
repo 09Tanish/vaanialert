@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import hmac
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
-from sqlalchemy import select
+from sqlalchemy import false, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -42,6 +43,7 @@ def config() -> ConfigOut:
         tts_server_available=s.tts_enabled,
         tts_provider=s.resolved_tts_provider,
         stt_provider="whisper" if s.stt_enabled else "none",
+        demo_reset_enabled=s.demo_reset_open,
         demo_location={"lat": s.demo_lat, "lon": s.demo_lon, "name": "Lakshmipuram, Nalgonda (demo)"},
         languages=list(i18n.LANGS),
     )
@@ -79,7 +81,7 @@ def create_report(req: AnalyzeRequest, db: DB, response: Response, client_id: Cl
     report = pipeline.save_report(db, req, analysis, client_id)
     log.info("Report %s saved: %s %s (%s)", report.id, report.hazard_detail, report.risk_level, report.verification_status)
     ulat, ulon, _ = pipeline.user_position(req.location_mode, req.latitude, req.longitude)
-    return ReportSubmission(saved=True, report=pipeline.report_out(report, ulat, ulon), analysis=analysis)
+    return ReportSubmission(saved=True, report=pipeline.report_out(report, ulat, ulon, client_id), analysis=analysis)
 
 
 def _position(location_mode: str, lat: float | None, lon: float | None) -> tuple[float, float]:
@@ -97,24 +99,23 @@ def list_reports(
     lon: float | None = Query(None, ge=-180, le=180),
     limit: int = Query(50, ge=1, le=200),
 ) -> list[ReportOut]:
-    q = select(Report).order_by(Report.created_at.desc()).limit(limit)
-    if not include_demo:
-        q = q.where(Report.is_demo.is_(False))
-        if client_id:
-            q = q.where(Report.client_id == client_id)
+    # Only the caller's own reports (plus seeded demo reports if asked). Without a client id there is nothing to show.
+    mine = Report.client_id == client_id if client_id else false()
+    q = select(Report).where(or_(mine, Report.is_demo) if include_demo else mine)
+    q = q.order_by(Report.created_at.desc()).limit(limit)
     ulat, ulon = _position(location_mode, lat, lon)
-    return [pipeline.report_out(r, ulat, ulon) for r in db.scalars(q).all()]
+    return [pipeline.report_out(r, ulat, ulon, client_id) for r in db.scalars(q).all()]
 
 
 @router.get("/reports/{report_id}", response_model=ReportOut)
 def get_report(
-    report_id: int, db: DB, location_mode: Literal["demo", "device"] = "demo",
+    report_id: int, db: DB, client_id: ClientId = None, location_mode: Literal["demo", "device"] = "demo",
     lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180),
 ) -> ReportOut:
     r = db.get(Report, report_id)
     if r is None:
         raise HTTPException(404, "Report not found")
-    return pipeline.report_out(r, *_position(location_mode, lat, lon))
+    return pipeline.report_out(r, *_position(location_mode, lat, lon), client_id)
 
 
 @router.post("/reports/{report_id}/resolve", response_model=ReportOut)
@@ -122,11 +123,11 @@ def resolve_report(report_id: int, db: DB, client_id: ClientId = None) -> Report
     r = db.get(Report, report_id)
     if r is None:
         raise HTTPException(404, "Report not found")
-    if r.is_demo or (r.client_id and r.client_id != client_id):
+    if r.is_demo or not client_id or r.client_id != client_id:
         raise HTTPException(403, "You can only update your own reports")
     r.status = "resolved"
     db.commit()
-    return pipeline.report_out(r, *_position("demo", None, None))
+    return pipeline.report_out(r, *_position("demo", None, None), client_id)
 
 
 @router.get("/nearby-risks", response_model=list[NearbyRisk])
@@ -202,8 +203,14 @@ async def tts(req: TTSRequest) -> Response:
 
 
 @router.post("/demo/reset")
-def reset_demo(db: DB) -> dict:
-    """Restore the seeded demo scenario and remove reports submitted during a demo."""
+def reset_demo(db: DB, admin_token: Annotated[str | None, Header(alias="X-Admin-Token", max_length=256)] = None) -> dict:
+    """Restore the seeded demo scenario and remove reports submitted during a demo.
+
+    Destructive: open only in development. In production it needs X-Admin-Token == ADMIN_TOKEN."""
+    s = get_settings()
+    if not s.demo_reset_open:
+        if not s.admin_token or not admin_token or not hmac.compare_digest(admin_token, s.admin_token):
+            raise HTTPException(403, "Demo reset is disabled on this server")
     db.query(Report).filter(Report.is_demo.is_(False)).delete()
     seed_demo_data(db)
     return {"status": "reset"}

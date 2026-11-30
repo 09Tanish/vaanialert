@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from app.api.routes import router
 from app.core.config import get_settings
+from app.core.security import SecurityMiddleware
 from app.database.seed import seed_demo_data
 from app.database.session import Base, SessionLocal, engine, migrate_add_columns
 
@@ -32,11 +33,12 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="VaaniAlert API", version="1.0.0", description="Voice-first hyperlocal hazard companion", lifespan=lifespan)
+app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Client-Id"],
+    allow_headers=["Content-Type", "X-Client-Id", "X-Admin-Token"],
 )
 app.include_router(router)
 

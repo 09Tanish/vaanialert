@@ -7,7 +7,7 @@ import { Disclaimer } from '../components/Notices'
 import { ErrorState, Loading } from '../components/States'
 import { ResultView, type ResultModel } from '../features/reports/ResultView'
 import { useApp } from '../hooks/useApp'
-import { api, clientId } from '../services/api'
+import { api } from '../services/api'
 import type { Analysis, Report } from '../types/api'
 
 export default function ReportDetail() {
@@ -70,7 +70,7 @@ export default function ReportDetail() {
       setError(e)
     }
   }
-  const mine = !report.is_demo && clientId() !== 'anonymous'
+  const mine = report.is_mine
 
   return (
     <Frame>

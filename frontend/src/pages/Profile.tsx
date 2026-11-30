@@ -118,12 +118,14 @@ export default function Profile() {
               <Disclaimer />
             </div>
           )}
+          {config?.demo_reset_enabled && (
           <button className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left" onClick={reset} disabled={resetState === 'busy'} data-testid="reset-demo">
             {resetState === 'busy' ? <Loader2 size={20} className="animate-spin text-vaani" /> : <RotateCcw size={20} className="text-vaani" />}
             <span className="flex-1 font-medium">{t('reset_demo')}</span>
             {resetState === 'done' && <span className="text-sm text-safety">{t('reset_done')}</span>}
             {resetState === 'error' && <span className="text-sm text-hazard-700">{t('error_generic')}</span>}
           </button>
+          )}
         </section>
       </main>
     </TabPage>

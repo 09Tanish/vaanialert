@@ -71,6 +71,9 @@ Copy `backend/.env.example` to `backend/.env`. Every setting is optional; keys s
 | `DEMO_LAT` / `DEMO_LON` | Lakshmipuram, Nalgonda | Demo location used unless the user switches to device location. |
 | `SEED_DEMO_DATA` | `true` | Re-creates seeded demo reports/alerts with fresh timestamps on each start. |
 | `DATABASE_URL` | `sqlite:///./vaanialert.db` | SQLAlchemy URL. |
+| `APP_ENV` | `development` (`production` in Docker) | In `production` the destructive `POST /api/demo/reset` is disabled unless `ADMIN_TOKEN` is set. |
+| `ADMIN_TOKEN` | empty | If set, demo reset requires the header `X-Admin-Token: <token>` (and the Profile reset button is hidden). |
+| `RATE_LIMIT_PER_MINUTE` | `30` | Per-client-IP limit on report, transcription, speech and reset requests (`0` disables). |
 | `CORS_ORIGINS` | `http://localhost:5173,…` | Allowed browser origins. |
 
 ## Demo mode
@@ -207,9 +210,10 @@ VaaniAlert/
 ## Testing
 
 ```bash
-cd backend && pytest -q                     # engine, extraction (en/te/hi/mr), API, providers (Claude/Whisper mocked), offline TTS
+cd backend && pytest -q                     # 70 tests: engine, extraction (en/te/hi/mr), API, providers (mocked), TTS, security
 cd frontend && npm run build                # type-check + production build
 node scripts/e2e-demo.cjs                   # UI walkthrough in headless Chromium (servers running)
+AUDIO_DIR=./audio node scripts/e2e-verify.cjs   # routes, every button, languages, responsive, states, core flow, failure scenarios
 ```
 
 **Core voice flow with real speech audio** (`scripts/e2e-core-flow.cjs`): spoken Telugu and English reports (e.g. generated with `espeak-ng`) are fed into Chromium's microphone, recorded by MediaRecorder, uploaded, transcribed, analysed, verified, scored, saved and spoken back — 48 checks, including provenance labels and a silent recording that must fail honestly.
@@ -224,6 +228,19 @@ AUDIO_DIR=./audio STT_URL=http://localhost:8002 STT_DOUBLE_URL=http://localhost:
 ```
 
 `scripts/stt_test_double.py` is test infrastructure only: it does **not** recognise speech. It decodes the uploaded recording, checks that real voiced audio arrived, and only then returns the reference text, so the upload path can be verified without an API key. Real transcription requires a Whisper-compatible key (or Chrome's built-in speech recognition).
+
+## Security and privacy
+
+- API keys live only in the backend environment (`backend/.env` locally, the platform's secret settings in production). The browser never sees them; the frontend bundle contains no keys.
+- `.env`, SQLite files (`*.db`, `*.sqlite`, journals/WAL), `.venv`, `node_modules` and `dist` are git-ignored.
+- No accounts and no personal data: a report stores the transcript, hazard analysis, a random per-device ID (never returned by the API) and the hazard location. When device location is used, coordinates are rounded to ~110 m.
+- *My Reports* returns only the caller's own reports; only the creator can mark a report resolved.
+- CORS is limited to `CORS_ORIGINS`; security headers (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy: microphone=(self)`) are set on every response; unexpected errors return a generic message.
+- Costly endpoints are rate-limited per IP. Demo reset is disabled in production unless an admin token is configured:
+
+```bash
+curl -X POST https://<your-host>/api/demo/reset -H "X-Admin-Token: $ADMIN_TOKEN"
+```
 
 ## Limitations and safety
 

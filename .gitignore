@@ -5,6 +5,11 @@ __pycache__/
 .pytest_cache/
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
 
 # Node
 node_modules/
@@ -17,5 +22,7 @@ dist/
 !.env.example
 
 # Misc
+*.pem
+*.key
 .DS_Store
 e2e-shots/

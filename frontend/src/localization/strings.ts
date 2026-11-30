@@ -174,6 +174,7 @@ const en = {
   offline_voice_available: "Offline voice available (robotic)",
   prov_actions: "Fixed, reviewed safety playbook — not free-form AI text",
   confidence_rules: "Rule-engine assessment confidence",
+  error_rate_limit: "Too many reports in a short time. Please wait a minute and try again.",
   test_voice_text: 'This is VaaniAlert. Stay safe.',
 }
 
@@ -353,6 +354,7 @@ const te: Record<StringKey, string> = {
   offline_voice_available: "ఆఫ్‌లైన్ వాయిస్ అందుబాటులో ఉంది (యాంత్రిక)",
   prov_actions: "సమీక్షించిన స్థిర భద్రతా సూచనలు — AI స్వేచ్ఛగా రాసినవి కావు",
   confidence_rules: "నియమ ఇంజిన్ అంచనా నమ్మకం",
+  error_rate_limit: "కొద్ది సమయంలో చాలా నివేదికలు వచ్చాయి. ఒక నిమిషం ఆగి మళ్ళీ ప్రయత్నించండి.",
   test_voice_text: 'ఇది వాణి అలర్ట్. సురక్షితంగా ఉండండి.',
 }
 
@@ -530,6 +532,7 @@ const hi: Record<StringKey, string> = {
   offline_voice_available: "ऑफ़लाइन आवाज़ उपलब्ध (यांत्रिक)",
   prov_actions: "समीक्षित, तय सुरक्षा निर्देश — AI द्वारा स्वतंत्र रूप से लिखे नहीं",
   confidence_rules: "नियम-इंजन आकलन विश्वास",
+  error_rate_limit: "कम समय में बहुत अधिक रिपोर्टें। कृपया एक मिनट रुककर फिर कोशिश करें।",
   test_voice_text: 'यह वाणी अलर्ट है। सुरक्षित रहें।',
 }
 
@@ -707,6 +710,7 @@ const mr: Record<StringKey, string> = {
   offline_voice_available: "ऑफलाइन आवाज उपलब्ध (यांत्रिक)",
   prov_actions: "तपासलेल्या ठरावीक सुरक्षा सूचना — AI ने मुक्तपणे लिहिलेल्या नाहीत",
   confidence_rules: "नियम-इंजिन मूल्यांकन विश्वास",
+  error_rate_limit: "कमी वेळेत खूप अहवाल आले. कृपया एक मिनिट थांबून पुन्हा प्रयत्न करा.",
   test_voice_text: 'हे वाणी अलर्ट आहे. सुरक्षित राहा.',
 }
 

@@ -94,6 +94,7 @@ class Analysis(BaseModel):
     risk_factors: list[RiskFactorOut]
     risk_explanation: str
     recommended_actions: list[str]
+    action_keys: list[str] = []
     localized: dict[Lang, LocalizedText]
     uses_simulated_data: bool
     data_notice: str | None
@@ -128,6 +129,7 @@ class ReportOut(BaseModel):
     analysis_provider: str
     provenance: Provenance
     is_demo: bool
+    is_mine: bool = False
     status: str
 
 
@@ -174,5 +176,6 @@ class ConfigOut(BaseModel):
     tts_server_available: bool
     tts_provider: str
     stt_provider: str
+    demo_reset_enabled: bool
     demo_location: dict[str, float | str]
     languages: list[str]

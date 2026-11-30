@@ -6,6 +6,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    # "production" disables unauthenticated demo reset; see ADMIN_TOKEN
+    app_env: str = "development"
+    # If set, POST /api/demo/reset requires the header X-Admin-Token with this value
+    admin_token: str = ""
+    # Per-client-IP limit for write/AI endpoints (requests per minute); 0 disables
+    rate_limit_per_minute: int = 30
     database_url: str = "sqlite:///./vaanialert.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"
@@ -55,6 +61,11 @@ class Settings(BaseSettings):
     @property
     def tts_enabled(self) -> bool:
         return self.resolved_tts_provider != "none"
+
+    @property
+    def demo_reset_open(self) -> bool:
+        """Reset without a token is only allowed outside production and when no admin token is set."""
+        return not self.admin_token and self.app_env.lower() != "production"
 
     @property
     def llm_enabled(self) -> bool:

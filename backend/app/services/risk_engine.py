@@ -68,6 +68,14 @@ class RiskAssessment:
     uses_simulated_data: bool = field(default=False)
 
 
+def _actions(hazard_detail: str, people_at_risk: bool) -> list[str]:
+    keys = list(ACTION_PLAYBOOK.get(hazard_detail, ACTION_PLAYBOOK["other"]))
+    if people_at_risk:
+        # Someone may be trapped: emergency services come first.
+        keys = ["call_emergency"] + [k for k in keys if k != "call_emergency"]
+    return keys
+
+
 def level_for(score: int) -> str:
     if score >= 80:
         return "CRITICAL"
@@ -96,7 +104,7 @@ def assess(
         factors.append(RiskFactor("Speaker described it as more severe" if severity_modifier > 0 else "Speaker described it as minor",
                                   8 * severity_modifier))
     if people_at_risk:
-        factors.append(RiskFactor("People may be trapped or at risk", 15))
+        factors.append(RiskFactor("People may be trapped or at risk", 20))
     if corroboration_count:
         pts = min(corroboration_count, 3) * 3
         factors.append(RiskFactor(f"{corroboration_count} nearby report(s) corroborate this", pts))
@@ -121,7 +129,7 @@ def assess(
         score=score,
         factors=factors,
         explanation=explanation,
-        action_keys=list(ACTION_PLAYBOOK.get(hazard_detail, ACTION_PLAYBOOK["other"])),
+        action_keys=_actions(hazard_detail, people_at_risk),
         severity=level.lower(),
         uses_simulated_data=any(f.simulated for f in factors),
     )

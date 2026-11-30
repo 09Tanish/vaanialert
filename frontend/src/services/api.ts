@@ -10,17 +10,28 @@ export class ApiError extends Error {
   }
 }
 
+function randomId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// Used when storage is blocked (private mode): unique per tab session, never shared between users.
+let sessionId: string | null = null
+
 /** Anonymous per-device id so "My Reports" shows only this device's reports. No personal data. */
 export function clientId(): string {
   try {
     let id = localStorage.getItem('va.clientId')
     if (!id) {
-      id = crypto.randomUUID()
+      id = randomId()
       localStorage.setItem('va.clientId', id)
     }
     return id
   } catch {
-    return 'anonymous'
+    sessionId ??= randomId()
+    return sessionId
   }
 }
 

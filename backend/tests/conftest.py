@@ -10,6 +10,10 @@ os.environ["STT_API_KEY"] = ""
 os.environ["FRONTEND_DIST"] = "/nonexistent"
 os.environ["TTS_PROVIDER"] = "auto"
 os.environ["TTS_API_KEY"] = ""
+os.environ["RATE_LIMIT_PER_MINUTE"] = "0"  # enabled explicitly in the rate-limit test
+os.environ["APP_ENV"] = "development"
+os.environ["ADMIN_TOKEN"] = ""
+os.environ["ANTHROPIC_API_KEY"] = ""
 
 
 @pytest.fixture()

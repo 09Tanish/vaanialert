@@ -123,7 +123,7 @@ export default function Report() {
         navigate('/answer', { replace: true, state: { analysis: res.analysis, transcript: text } })
       }
     } catch (e) {
-      setSubmitError(e instanceof ApiError && e.status === 0 ? t('error_network') : e instanceof ApiError && e.status === 422 ? t('too_short') : t('error_generic'))
+      setSubmitError(e instanceof ApiError && e.status === 0 ? t('error_network') : e instanceof ApiError && e.status === 422 ? t('too_short') : e instanceof ApiError && e.status === 429 ? t('error_rate_limit') : t('error_generic'))
       setPhase('review')
     }
   }
