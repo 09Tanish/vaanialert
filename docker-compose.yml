@@ -1,0 +1,13 @@
+services:
+  vaanialert:
+    build: .
+    ports:
+      - "8000:8000"
+    # Optional: copy backend/.env.example to backend/.env to enable Claude / Whisper / TTS providers.
+    env_file:
+      - path: backend/.env
+        required: false
+    volumes:
+      - vaanialert-data:/data
+volumes:
+  vaanialert-data:

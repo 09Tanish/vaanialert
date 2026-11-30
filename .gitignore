@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.db
+*.db-journal
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets & local config
+.env
+.env.*
+!.env.example
+
+# Misc
+.DS_Store
+e2e-shots/

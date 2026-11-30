@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-canvas text-navy antialiased; }
+  :focus-visible { @apply outline-none ring-4 ring-vaani/40; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl bg-white shadow-card; }
+  .btn { @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-vaani text-white shadow-glow hover:bg-vaani-600; }
+  .btn-secondary { @apply btn border border-slate-200 bg-white text-navy hover:bg-slate-50; }
+  .btn-ghost { @apply btn text-navy hover:bg-slate-100; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
+}
+
+.leaflet-container { font-family: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

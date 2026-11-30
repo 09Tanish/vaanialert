@@ -1,0 +1,73 @@
+// End-to-end check of the 3-minute demo flow using Chromium's fake microphone.
+// Usage: start backend + frontend, then: node scripts/e2e-demo.cjs  (needs the `playwright` package)
+const { chromium } = require('playwright');
+const S = (process.env.SHOTS_DIR || require('path').join(__dirname, '..', 'e2e-shots')) + '/'; require('fs').mkdirSync(S, { recursive: true });
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['microphone'] });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
+  const base = process.env.BASE_URL || 'http://localhost:5173';
+  await page.goto(base + '/');
+  await page.screenshot({ path: S + '01-splash.png' });
+  await page.waitForURL('**/language', { timeout: 5000 });
+  await page.getByRole('radio', { name: /తెలుగు/ }).click();
+  await page.screenshot({ path: S + '02-language.png' });
+  await page.getByTestId('language-continue').click();
+  await page.waitForURL('**/welcome');
+  await page.screenshot({ path: S + '03-onboarding.png' });
+  for (let i = 0; i < 3; i++) await page.getByTestId('onboarding-next').click();
+  await page.waitForURL('**/home');
+  await page.getByTestId('risk-summary').locator('text=/km/').waitFor();
+  await page.screenshot({ path: S + '04-home.png', fullPage: true });
+  await page.getByTestId('speak-now').click();
+  await page.waitForURL('**/report');
+  await page.waitForTimeout(2600);
+  console.log('timer', await page.getByTestId('rec-timer').textContent());
+  await page.screenshot({ path: S + '05-recording.png' });
+  await page.getByTestId('rec-stop').click();
+  await page.getByTestId('audio-preview').waitFor();
+  await page.screenshot({ path: S + '06-review.png' });
+  await page.getByTestId('use-demo').click();
+  console.log('source', await page.getByTestId('transcript-source').textContent());
+  await page.screenshot({ path: S + '07-review-demo.png' });
+  await page.getByTestId('submit-report').click();
+  await page.getByTestId('processing').waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: S + '08-processing.png' });
+  await page.waitForURL(/\/reports\/\d+/, { timeout: 10000 });
+  await page.getByTestId('result-card').waitFor();
+  await page.waitForTimeout(1500);
+  console.log('badge', await page.getByTestId('risk-badge').first().textContent());
+  await page.screenshot({ path: S + '09-result.png', fullPage: true });
+  console.log('no-voice shown:', await page.getByTestId('no-voice').count());
+  await page.getByTestId('done').click();
+  await page.goto(base + '/map'); await page.getByTestId('risk-item').first().waitFor(); await page.waitForTimeout(2500);
+  await page.screenshot({ path: S + '10-map.png', fullPage: true });
+  await page.goto(base + '/alerts'); await page.getByTestId('alert-card').first().waitFor();
+  await page.screenshot({ path: S + '11-alerts.png', fullPage: true });
+  await page.goto(base + '/reports'); await page.getByTestId('my-report').first().waitFor();
+  await page.screenshot({ path: S + '12-reports.png' });
+  await page.goto(base + '/tips'); await page.getByTestId('tip-category').first().waitFor();
+  await page.screenshot({ path: S + '13-tips.png' });
+  await page.goto(base + '/profile'); await page.waitForTimeout(800);
+  await page.screenshot({ path: S + '14-profile.png', fullPage: true });
+
+  // Mic denied path
+  const p2 = await ctx.newPage();
+  await p2.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError')); });
+  await p2.goto(base + '/report');
+  await p2.getByTestId('mic-blocked').waitFor();
+  await p2.screenshot({ path: S + '15-mic-denied.png' });
+  // Question intent
+  await p2.goto(base + '/report?mode=type');
+  await p2.getByTestId('transcript-input').fill('కల్వర్టు రోడ్డుకు వెళ్ళవచ్చా?');
+  await p2.getByTestId('submit-report').click();
+  await p2.waitForURL('**/answer', { timeout: 10000 });
+  await p2.getByTestId('answer').waitFor();
+  await p2.screenshot({ path: S + '16-answer.png', fullPage: true });
+  console.log('ERRORS', JSON.stringify(errors, null, 1));
+  await browser.close();
+})().catch(e => { console.error('FAIL', e.message); process.exit(1); });
