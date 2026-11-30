@@ -6,6 +6,7 @@ import { Logo } from '../components/Logo'
 import { useApp, useRawLang } from '../hooks/useApp'
 import { LANGUAGES, STRINGS } from '../localization/strings'
 import type { Lang } from '../types/api'
+import { canGoBackInApp } from '../utils/history'
 
 export default function LanguageSelect() {
   const { setLang, onboarded } = useApp()
@@ -17,7 +18,7 @@ export default function LanguageSelect() {
   const go = () => {
     setLang(sel)
     if (!onboarded) navigate('/welcome', { replace: true })
-    else if (history.length > 2) navigate(-1)
+    else if (canGoBackInApp()) navigate(-1)
     else navigate('/home', { replace: true })
   }
 

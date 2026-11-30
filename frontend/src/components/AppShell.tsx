@@ -2,6 +2,7 @@ import { Bell, ChevronLeft, FileText, Home, Map, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useApp } from '../hooks/useApp'
+import { canGoBackInApp } from '../utils/history'
 
 /** Centered phone-width column on desktop, full-bleed on mobile. */
 export function Frame({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
@@ -20,7 +21,7 @@ export function PageHeader({ title, back = true, right }: { title: string; back?
   return (
     <header className="sticky top-0 z-20 flex items-center gap-2 bg-canvas/90 px-3 pb-2 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur">
       {back && (
-        <button onClick={() => (history.length > 1 ? navigate(-1) : navigate('/home'))} className="btn-ghost min-h-[44px] px-2" aria-label={t('back')}>
+        <button onClick={() => (canGoBackInApp() ? navigate(-1) : navigate('/home', { replace: true }))} className="btn-ghost min-h-[44px] px-2" aria-label={t('back')}>
           <ChevronLeft size={24} />
         </button>
       )}

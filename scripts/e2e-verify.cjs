@@ -41,9 +41,13 @@ async function newPage({ lang = 'te', onboarded = true, wav, init, geo, clientId
   })
   await ctx.addInitScript(
     ({ lang, onboarded, clientId }) => {
-      if (lang) localStorage.setItem('va.lang', JSON.stringify(lang))
-      if (onboarded) localStorage.setItem('va.onboarded', 'true')
-      if (clientId) localStorage.setItem('va.clientId', clientId)
+      try {
+        if (lang) localStorage.setItem('va.lang', JSON.stringify(lang))
+        if (onboarded) localStorage.setItem('va.onboarded', 'true')
+        if (clientId) localStorage.setItem('va.clientId', clientId)
+      } catch {
+        /* non-app documents (e.g. about:blank) have no storage */
+      }
     },
     { lang, onboarded, clientId },
   )
@@ -161,6 +165,11 @@ async function apiReset() {
         await page.waitForTimeout(700)
         const after = { url: page.url(), dom: await page.evaluate(() => document.body.innerHTML.length + ':' + document.body.innerText) }
         const tts = await ttsReq
+        if (!after.url.startsWith(BASE)) {
+          noop.push(`${p} › ${info.label} (left the app)`)
+          check('Buttons', `${p} › ${info.label}`, false, `left the app: ${after.url}`)
+          continue
+        }
         const effect = before.url !== after.url ? `navigated to ${new URL(after.url).pathname}${new URL(after.url).search}` : before.dom !== after.dom ? 'updated the screen' : tts ? 'requested speech audio' : null
         if (!effect) noop.push(`${p} › ${info.label}`)
         check('Buttons', `${p} › ${info.label}`, !!effect, effect || 'no visible effect')
