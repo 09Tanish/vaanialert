@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     # If set, POST /api/demo/reset requires the header X-Admin-Token with this value
     admin_token: str = ""
     # Per-client-IP limit for write/AI endpoints (requests per minute); 0 disables
-    rate_limit_per_minute: int = 30
+    rate_limit_per_minute: int = 60
     database_url: str = "sqlite:///./vaanialert.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"

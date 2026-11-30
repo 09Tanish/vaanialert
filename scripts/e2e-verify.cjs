@@ -16,6 +16,7 @@ const results = []
 const check = (section, name, pass, actual) => {
   results.push({ section, name, pass: !!pass, actual: String(actual ?? '') })
   console.log(`${pass ? 'PASS' : 'FAIL'}  [${section}] ${name} — ${actual ?? ''}`)
+  if (process.env.RESULTS) fs.writeFileSync(process.env.RESULTS, JSON.stringify(results, null, 1))
 }
 const wavSeconds = (f) => {
   const b = fs.readFileSync(f)
@@ -65,12 +66,16 @@ async function record(page, seconds) {
   await page.getByTestId('audio-preview').waitFor()
 }
 
+const ONLY = (process.env.SECTIONS || '').split(',').filter(Boolean)
 async function safe(section, name, fn) {
+  if (ONLY.length && !ONLY.includes(section)) return
+  const t0 = Date.now()
   try {
     await fn()
   } catch (e) {
     check(section, name, false, 'exception: ' + e.message.split('\n')[0])
   }
+  console.log(`      (${section} / ${name}: ${((Date.now() - t0) / 1000).toFixed(0)}s)`)
 }
 
 async function apiReset() {
@@ -106,24 +111,39 @@ async function apiReset() {
     for (const p of pages) {
       const page = await newPage({ clientId: 'btn-owner' })
       const target = async () => (p === 'OWN_REPORT' ? `/reports/${await mk()}` : p)
-      await page.goto(BASE + (await target()))
-      await page.waitForTimeout(1500)
+      const ready = async () => {
+        await page.goto(BASE + (await target()), { waitUntil: 'domcontentloaded' })
+        await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
+      }
+      await ready()
       const sel = 'button:visible, a[href]:visible'
       const n = await page.locator(sel).count()
       for (let i = 0; i < n; i++) {
-        await page.goto(BASE + (await target()))
-        await page.waitForTimeout(1300)
+        await ready()
         const el = page.locator(sel).nth(i)
         if (!(await el.count())) continue
         const info = await el.evaluate((e) => ({
           label: (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40),
           href: e.getAttribute('href'),
           disabled: e.disabled === true,
+          current: e.getAttribute('aria-current') === 'page',
           inMap: !!e.closest('.leaflet-container'),
         }))
         total++
         if (info.href && /^(https?:|tel:)/.test(info.href)) {
           check('Buttons', `${p} › ${info.label || info.href}`, true, `link to ${info.href}`)
+          continue
+        }
+        if (info.current) {
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+          await page.waitForTimeout(200)
+          const scrolled = await page.evaluate(() => window.scrollY)
+          await el.click()
+          await page.waitForTimeout(900)
+          const top = await page.evaluate(() => window.scrollY)
+          const effect = scrolled > 0 ? (top === 0 ? 'active tab: scrolled back to top' : null) : 'active tab (page not scrollable)'
+          if (!effect) noop.push(`${p} › ${info.label}`)
+          check('Buttons', `${p} › ${info.label}`, !!effect, effect || `scrollY ${scrolled} → ${top}`)
           continue
         }
         if (info.disabled) {
@@ -220,6 +240,7 @@ async function apiReset() {
     await far.goto(BASE + '/alerts')
     const emptyAlerts = await far.getByText('ప్రస్తుతం హెచ్చరికలు లేవు').waitFor({ timeout: 8000 }).then(() => true).catch(() => false)
     await far.goto(BASE + '/home')
+    await far.getByTestId('risk-summary').filter({ hasText: /\S/ }).waitFor({ timeout: 8000 })
     const summary = await far.getByTestId('risk-summary').innerText()
     check('States', 'empty Nearby / Alerts with device location far from any report (Delhi)', emptyMap && emptyAlerts && summary.includes('5 కి.మీ.'), `map empty: ${emptyMap}; alerts empty: ${emptyAlerts}; home: "${summary.replace(/\n/g, ' ')}"`)
     await far.close2()
@@ -254,6 +275,7 @@ async function apiReset() {
     await page.waitForURL('**/welcome')
     for (let i = 0; i < 3; i++) await page.getByTestId('onboarding-next').click()
     await page.waitForURL('**/home')
+    await page.locator('h1', { hasText: 'నమస్తే' }).waitFor({ timeout: 5000 }).catch(() => {})
     check('Core flow', '2. select Telugu → onboarding → home', (await page.locator('h1').first().textContent()).includes('నమస్తే'), await page.locator('h1').first().textContent())
     await page.getByTestId('speak-now').click()
     await page.getByTestId('rec-stop').waitFor()
@@ -350,7 +372,7 @@ async function apiReset() {
   })
   await safe('Scenarios', 'speech recognition error', async () => {
     const page = await newPage({ wav: te, init: () => {
-      window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onerror?.({ error: 'network' }); this.onend?.() }, 200) } stop() {} abort() {} }
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onerror?.({ error: 'network' }); this.onend?.() }, 200) } stop() {} abort() {} }
     } })
     await record(page, 2)
     const t = await page.getByTestId('browser-stt-failed').textContent()
@@ -359,7 +381,7 @@ async function apiReset() {
   })
   await safe('Scenarios', 'speech recognition works (stubbed recognizer)', async () => {
     const page = await newPage({ wav: te, init: () => {
-      window.webkitSpeechRecognition = class {
+      window.SpeechRecognition = window.webkitSpeechRecognition = class {
         start() { setTimeout(() => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'కల్వర్టు మీదుగా వాగు నీరు ప్రవహిస్తోంది' }], { isFinal: true })] }), 400) }
         stop() {} abort() {}
       }
@@ -421,7 +443,7 @@ async function apiReset() {
   await safe('Scenarios', 'offline TTS from Safety Tips & Profile', async () => {
     const page = await newPage()
     await page.goto(BASE + '/profile')
-    const status = await page.getByText('ఆఫ్‌లైన్ వాయిస్ అందుబాటులో ఉంది').isVisible({ timeout: 4000 }).catch(() => false)
+    const status = await page.getByText('ఆఫ్‌లైన్ వాయిస్ అందుబాటులో ఉంది').waitFor({ timeout: 5000 }).then(() => true).catch(() => false)
     const req = page.waitForResponse((r) => r.url().endsWith('/api/tts'), { timeout: 15000 }).catch(() => null)
     await page.getByRole('button', { name: 'వాయిస్ పరీక్షించండి' }).click()
     const r = await req
@@ -443,7 +465,7 @@ async function apiReset() {
     await page.getByTestId('reset-demo').click()
     await page.getByText('డెమో డేటా పునరుద్ధరించబడింది').waitFor({ timeout: 6000 })
     await page.goto(BASE + '/reports')
-    const emptyShown = await page.getByText('ఇంకా నివేదికలు లేవు').isVisible({ timeout: 5000 }).catch(() => false)
+    const emptyShown = await page.getByText('ఇంకా నివేదికలు లేవు').waitFor({ timeout: 6000 }).then(() => true).catch(() => false)
     const risks = await (await fetch(BASE + '/api/nearby-risks')).json()
     check('Scenarios', 'reset demo data (Profile)', before === 1 && emptyShown && risks.length === 8 && risks.every((x) => x.is_demo), `reports before ${before}; My Reports empty after: ${emptyShown}; nearby = ${risks.length} demo reports`)
     await page.close2()

@@ -73,7 +73,7 @@ Copy `backend/.env.example` to `backend/.env`. Every setting is optional; keys s
 | `DATABASE_URL` | `sqlite:///./vaanialert.db` | SQLAlchemy URL. |
 | `APP_ENV` | `development` (`production` in Docker) | In `production` the destructive `POST /api/demo/reset` is disabled unless `ADMIN_TOKEN` is set. |
 | `ADMIN_TOKEN` | empty | If set, demo reset requires the header `X-Admin-Token: <token>` (and the Profile reset button is hidden). |
-| `RATE_LIMIT_PER_MINUTE` | `30` | Per-client-IP limit on report, transcription, speech and reset requests (`0` disables). |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Per-client-IP limit on report, transcription, speech and reset requests (`0` disables). |
 | `CORS_ORIGINS` | `http://localhost:5173,…` | Allowed browser origins. |
 
 ## Demo mode

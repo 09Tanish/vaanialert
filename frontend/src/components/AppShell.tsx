@@ -46,6 +46,13 @@ export function BottomNav() {
         <NavLink
           key={to}
           to={to}
+          onClick={(e) => {
+            // Re-tapping the current tab scrolls back to the top, like native apps.
+            if (e.currentTarget.getAttribute('aria-current') === 'page') {
+              e.preventDefault()
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
+          }}
           className={({ isActive }) =>
             `flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${isActive ? 'text-vaani' : 'text-muted hover:text-navy'}`
           }

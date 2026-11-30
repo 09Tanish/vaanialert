@@ -9,7 +9,7 @@ export default function NotFound() {
     <Frame>
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <LogoIcon className="h-16 w-16" />
-        <p className="text-lg font-semibold">{t('not_found')}</p>
+        <h1 className="text-lg font-semibold">{t('not_found')}</h1>
         <Link to="/home" className="btn-primary">
           {t('go_home')}
         </Link>
